@@ -88,3 +88,68 @@ def test_review_preset_does_not_bypass_custom_retrieval_or_hr_filters():
     search = MagicMock(return_value=[])
     assert ask(question, search=search, system='HR only')['answer'] == REFUSAL
     search.assert_called_once_with(question)
+
+
+def test_client_information_keeps_account_data_and_exception_rules_together():
+    client = MagicMock()
+    result = ask('Can I paste client information into ChatGPT?', client=client)
+    client.chat.completions.create.assert_not_called()
+    assert result['verbatim']
+    assert [p['section'] for p in result['citations']] == [
+        '1. Scope and approved tools', '2. Confidential and sensitive information']
+    assert all(p['text'] == p['quote'] for p in result['citations'])
+    for phrase in ('firm-managed accounts approved by the AI owner', 'free personal ChatGPT account',
+                   'into unapproved AI tools', 'written authorization from the AI owner and the client when required',
+                   'does not automatically authorize every type of data'):
+        assert phrase in result['answer']
+
+
+def test_new_tool_approval_includes_request_and_wait_steps():
+    client = MagicMock()
+    result = ask('What should I do before trying a new AI tool?', client=client)
+    client.chat.completions.create.assert_not_called()
+    assert result['verbatim']
+    assert [p['section'] for p in result['citations']] == [
+        '1. New tool approval', '1. Scope and approved tools']
+    assert all(p['text'] == p['quote'] for p in result['citations'])
+    assert 'tool name, intended use, and information involved' in result['answer']
+    assert 'Wait for written approval and use the approved firm account.' in result['answer']
+
+
+def test_conditional_examples_refuse_on_missing_changed_or_duplicate_rules():
+    chunks = load_chunks()
+    for question, sections in (
+        ('Can I paste client information into ChatGPT?',
+         ('1. Scope and approved tools', '2. Confidential and sensitive information')),
+        ('What should I do before trying a new AI tool?',
+         ('1. New tool approval', '1. Scope and approved tools')),
+    ):
+        for section in sections:
+            found = next(c for c in chunks if c['section'] == section)
+            rest = [c for c in chunks if c is not found]
+            for docs in (rest, rest + [dict(found, text='Updated rule.')], chunks + [found]):
+                with patch('answer.load_chunks', return_value=docs):
+                    assert ask(question) == {'answer': REFUSAL, 'citations': []}
+        search = MagicMock(return_value=[])
+        assert ask(question, search=search, system='HR only')['answer'] == REFUSAL
+        search.assert_called_once_with(question)
+
+
+def test_partial_conditional_quotes_replace_generated_claim_with_complete_evidence():
+    import json
+    for fragment in ('Do not enter client confidential information', 'Do not use a free personal',
+                     'Before trying a new AI tool for firm work'):
+        row = next(c for c in load_chunks() if fragment in c['text'])
+        passage = {k: row[k] for k in ('title', 'section', 'source', 'text')}
+        citation = {'passage': 1, 'quote': fragment}
+        raw = json.dumps({'answer': 'No.', 'citations': [citation, citation]})
+        result = validate_response(raw, [passage])
+        assert result['verbatim']
+        assert result['answer'] == passage['text']
+        assert result['citations'] == [dict(passage, quote=passage['text'])]
+        citation['quote'] = 'Not in this passage.'
+        bad = json.dumps({'answer': 'No.', 'citations': [citation]})
+        assert validate_response(bad, [passage]) == {'answer': REFUSAL, 'citations': []}
+        citation['quote'] = passage['text']
+        full = json.dumps({'answer': 'Check the full policy.', 'citations': [citation]})
+        assert validate_response(full, [passage])['answer'] == 'Check the full policy.'
