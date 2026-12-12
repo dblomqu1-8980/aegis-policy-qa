@@ -61,10 +61,10 @@ with right:
         st.markdown('**03 · NIST AI RMF excerpts**')
         st.caption('Selected public guidance on governance and measuring risk.')
     with st.expander('How the demo works'):
-        st.write('The Human review example looks up two verified passages directly. Other questions use semantic and keyword search to draft an answer with supporting quotations. If evidence is missing or citations fail validation, the assistant declines.')
+        st.write('The Client information, New tool approval and Human review examples show verified excerpts directly from the sample documents. Other questions use semantic and keyword search to draft an answer with supporting quotations. If evidence is missing or citations fail validation, the assistant declines.')
         st.write('The passages let you check the answer yourself. A citation does not guarantee that an answer is correct.')
     with st.expander('Privacy and limitations'):
-        st.write('Questions and retrieved passages are sent to OpenAI. This app does not intentionally save question history; provider and hosting retention policies apply.')
+        st.write('The three examples that show verified excerpts use local documents. For other questions the app sends the question and relevant passages to OpenAI. This app does not intentionally save question history. Provider and hosting retention policies apply.')
         st.write('Northwoods is fictional. This is a demonstration, not legal advice. A person maintains the documents, reviews answers, and approves any policy exceptions.')
 
 if submitted:
@@ -105,8 +105,12 @@ if 'policy_result' in st.session_state:
         if result['citations']:
             st.subheader('Here’s what the documents say')
             if result.get('verbatim'):
-                st.caption('Direct excerpts from both sample documents. No generated summary.')
-            st.write(result['answer'])
+                st.caption('Direct excerpts from the sample documents. No generated summary.')
+                for citation in result['citations']:
+                    st.markdown(f"**{citation['section'].split('. ', 1)[-1]}**")
+                    st.write(citation['quote'])
+            else:
+                st.write(result['answer'])
             st.caption('Based on the passages below. Review the sources before acting.')
         else:
             st.subheader('The documents don’t cover that')
