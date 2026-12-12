@@ -43,7 +43,7 @@ with left:
     for label, sample in [
         ('Client information', 'Can I paste client information into ChatGPT?'),
         ('New tool approval', 'What should I do before trying a new AI tool?'),
-        ('Human review', 'Can I send an AI-generated client deliverable without human review?'),
+        ('Human review', 'What human review is required before AI-generated work is sent to a client?'),
         ('Try an unanswered question', 'What is our office holiday schedule?'),
     ]:
         st.button(label, on_click=choose_question, args=(sample,), use_container_width=True)
@@ -61,7 +61,7 @@ with right:
         st.markdown('**03 · NIST AI RMF excerpts**')
         st.caption('Selected public guidance on governance and measuring risk.')
     with st.expander('How the demo works'):
-        st.write('The assistant searches the sample documents, drafts an answer, and displays supporting quotations. If it cannot find enough evidence or validate its citations, it declines.')
+        st.write('The Human review example looks up two verified passages directly. Other questions use semantic and keyword search to draft an answer with supporting quotations. If evidence is missing or citations fail validation, the assistant declines.')
         st.write('The passages let you check the answer yourself. A citation does not guarantee that an answer is correct.')
     with st.expander('Privacy and limitations'):
         st.write('Questions and retrieved passages are sent to OpenAI. This app does not intentionally save question history; provider and hosting retention policies apply.')
@@ -104,6 +104,8 @@ if 'policy_result' in st.session_state:
         st.write(answered_question)
         if result['citations']:
             st.subheader('Here’s what the documents say')
+            if result.get('verbatim'):
+                st.caption('Direct excerpts from both sample documents. No generated summary.')
             st.write(result['answer'])
             st.caption('Based on the passages below. Review the sources before acting.')
         else:
