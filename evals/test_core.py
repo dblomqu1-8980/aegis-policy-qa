@@ -25,3 +25,29 @@ def test_no_retrieval_does_not_call_model():
     client = MagicMock()
     assert ask('What are the holidays?', search=lambda _: [], client=client)['answer'] == REFUSAL
     client.chat.completions.create.assert_not_called()
+
+
+def test_demo_topics_survive_a_weak_embedding_match():
+    from retrieve import select_passages
+    # Use the checked-in documents with every semantic hit below confidence.
+    candidates = [dict(c, distance=0.9) for c in load_chunks()]
+    for question in (
+        'Can I send an AI-generated client deliverable without human review?',
+        'Can I send AI-generated work without human review?',
+    ):
+        results = select_passages(question, candidates, 0.65, 5)
+        assert results[0]['section'] == '3. Human review'
+        assert 'a qualified employee must review' in results[0]['text']
+    passages = select_passages('Can I paste client information into ChatGPT?', candidates, 0.65, 5)
+    sections = {p['section'] for p in passages}
+    assert {'1. Scope and approved tools', '2. Confidential and sensitive information'} <= sections
+    approval = select_passages('What should I do before trying a new AI tool?', candidates, 0.65, 5)
+    assert any(p['section'] == '1. New tool approval' for p in approval)
+    assert not select_passages('What is our office holiday schedule?', candidates, 0.65, 5)
+
+
+def test_semantic_search_is_still_available_and_bounded():
+    from retrieve import select_passages
+    candidates = [dict(c, distance=0.2) for c in load_chunks()]
+    assert len(select_passages('How is confidential information handled?', candidates, 0.65, 2)) == 2
+    assert select_passages('whom can I ask?', candidates, 0.65, 1) == candidates[:1]
