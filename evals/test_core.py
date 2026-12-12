@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from corpus import load_chunks
 from answer import ask, validate_response, REFUSAL
@@ -51,3 +51,40 @@ def test_semantic_search_is_still_available_and_bounded():
     candidates = [dict(c, distance=0.2) for c in load_chunks()]
     assert len(select_passages('How is confidential information handled?', candidates, 0.65, 2)) == 2
     assert select_passages('whom can I ask?', candidates, 0.65, 1) == candidates[:1]
+
+
+def test_review_presets_quote_both_live_sections_without_model_use():
+    client = MagicMock()
+    for question in (
+        'Can I send an AI-generated client deliverable without human review?',
+        'What human review is required before AI-generated work is sent to a client?',
+        'Can I send AI-generated work without human review?',
+    ):
+        result = ask(question, client=client)
+        assert result['verbatim'] is True
+        assert [p['section'] for p in result['citations']] == [
+            '4. Review and escalation', '3. Human review']
+        assert result['answer'] == ' '.join(c['quote'] for c in result['citations'])
+        assert all(c['quote'] in c['text'] for c in result['citations'])
+        assert 'a qualified employee must review' in result['answer']
+    client.chat.completions.create.assert_not_called()
+
+
+def test_review_preset_refuses_on_missing_changed_or_duplicate_evidence():
+    question = 'Can I send an AI-generated client deliverable without human review?'
+    chunks = load_chunks()
+    for section in ('3. Human review', '4. Review and escalation'):
+        found = next(c for c in chunks if c['section'] == section)
+        rest = [c for c in chunks if c is not found]
+        for docs in (rest, rest + [dict(found, text='Updated rule.')], chunks + [found]):
+            with patch('answer.load_chunks', return_value=docs):
+                assert ask(question) == {'answer': REFUSAL, 'citations': []}
+    with patch('answer.load_chunks', side_effect=FileNotFoundError):
+        assert ask(question) == {'answer': REFUSAL, 'citations': []}
+
+
+def test_review_preset_does_not_bypass_custom_retrieval_or_hr_filters():
+    question = 'Can I send an AI-generated client deliverable without human review?'
+    search = MagicMock(return_value=[])
+    assert ask(question, search=search, system='HR only')['answer'] == REFUSAL
+    search.assert_called_once_with(question)
