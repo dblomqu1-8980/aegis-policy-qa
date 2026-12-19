@@ -23,8 +23,12 @@ def select_passages(question, candidates, threshold, limit):
         # Preserve a specific product's account rules alongside general data rules.
         product = any(word.lower() in tokens for word in re.findall(r'\b[A-Z][a-z]+[A-Z]\w*', body))
         lexical = exact_topic or product or len(matches) >= 2
+        # A question naming NIST should not lose a short relevant NIST section
+        # merely because longer firm passages have more lexical matches.
+        # This is ranking only: the existing eligibility threshold still applies.
+        named_nist = 'nist' in tokens and passage['title'].startswith('NIST AI RMF')
         if lexical or passage['distance'] <= threshold:
-            ranked.append(((not exact_topic, not lexical, -len(matches), passage['distance']), passage))
+            ranked.append(((not exact_topic, not named_nist, not lexical, -len(matches), passage['distance']), passage))
     return [p for _, p in sorted(ranked, key=lambda pair: pair[0])[:limit]]
 
 

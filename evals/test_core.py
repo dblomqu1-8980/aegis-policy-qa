@@ -153,3 +153,19 @@ def test_partial_conditional_quotes_replace_generated_claim_with_complete_eviden
         citation['quote'] = passage['text']
         full = json.dumps({'answer': 'Check the full policy.', 'citations': [citation]})
         assert validate_response(full, [passage])['answer'] == 'Check the full policy.'
+
+
+def test_explicit_nist_question_keeps_short_measure_passage():
+    from retrieve import select_passages
+    # Reproduce the live evaluation's competing firm passages, which otherwise
+    # displaced the short NIST MEASURE section from the five-passage limit.
+    candidates = [dict(c, distance=0.50 if not c['section'].startswith('MEASURE') else 0.553)
+                  for c in load_chunks()]
+    selected = select_passages('What does NIST say about measuring AI risk?', candidates, 0.65, 5)
+    assert any(p['title'] == 'NIST AI RMF 1.0' and p['section'].startswith('MEASURE')
+               for p in selected)
+    # Do not bypass eligibility or widen the retrieval budget.
+    distant = [dict(c, distance=0.90) for c in candidates]
+    assert not any(p['section'].startswith('MEASURE') for p in select_passages(
+        'What does NIST say about measuring AI risk?', distant, 0.65, 5))
+    assert len(selected) <= 5
