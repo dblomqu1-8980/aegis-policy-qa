@@ -16,14 +16,14 @@ Open https://share.streamlit.io and create an app from this repository. In Advan
 
 ```toml
 OPENAI_API_KEY = "REPLACE_IN_STREAMLIT_ONLY"
-OPENAI_MODEL = "gpt-4o-mini"
+OPENAI_MODEL = "gpt-6-luna"
 OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
 DAILY_REQUEST_LIMIT = "100"
 SESSION_REQUEST_LIMIT = "20"
 REQUEST_COOLDOWN_SECONDS = "10"
 ```
 
-Root-level Streamlit secrets are exposed as environment variables. Local development can continue using the ignored `.env` file. The first submitted question builds the index; later questions reuse it. A changed corpus or embedding model triggers reindexing.
+Root-level Streamlit secrets are exposed as environment variables. Set `OPENAI_MODEL` explicitly to `gpt-6-luna` in the private host configuration and local `.env` before switching traffic. The application rejects unapproved or retired model values rather than silently substituting a model. `gpt-6.1-terra` is an administrator-configurable alternative; evaluate its quality and cost before use. Both use Chat Completions with reasoning disabled; the embedding model and existing index are unchanged. Local development can continue using the ignored `.env` file. The first submitted question builds the index; later questions reuse it. A changed corpus or embedding model triggers reindexing.
 
 ## Cost controls and their limits
 
